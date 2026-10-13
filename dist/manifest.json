@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "X Spaces 实时字幕翻译",
+  "version": "0.2.4",
+  "minimum_chrome_version": "116",
+  "description": "将 X Spaces 的原生实时字幕翻译为中文。",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "scripting",
+    "alarms",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://api.groq.com/*",
+    "https://*.pscp.tv/*",
+    "wss://*.pscp.tv/*",
+    "http://127.0.0.1:17373/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "intercept.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "intercept-bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options/index.html",
+  "action": {
+    "default_title": "点击开始 X Spaces 音频翻译"
+  },
+  "version_name": "0.2.4-dev"
+}

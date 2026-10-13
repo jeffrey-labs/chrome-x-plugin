@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>X Spaces 字幕翻译设置</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>X Spaces 实时字幕翻译</h1>
+      <p class="intro">默认使用谷歌在线翻译，无需 API Key；也可切换到 OpenAI 兼容接口。</p>
+      <form>
+        <fieldset class="mode-picker">
+          <legend>识别来源</legend>
+          <label class="mode-option">
+            <input type="radio" name="inputMode" value="captions" checked />
+            <span>
+              <strong>Show captions 字幕翻译</strong>
+              <small>直连 Space 字幕数据流（与 Show captions 同源），翻译为中文。无需 Groq Key。</small>
+            </span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="inputMode" value="audio" />
+            <span>
+              <strong>音频转文字翻译</strong>
+              <small>捕获标签页音频，经 Groq Whisper 转文字后翻译为中文。需要 Groq Key。</small>
+            </span>
+          </label>
+        </fieldset>
+        <label>
+          翻译服务
+          <select id="provider">
+            <option value="google">谷歌在线翻译（默认）</option>
+            <option value="openai">OpenAI 兼容接口</option>
+          </select>
+        </label>
+        <section id="openaiSettings" class="provider-settings">
+          <label>
+            API Base URL
+            <input id="apiBaseUrl" type="url" placeholder="https://api.openai.com/v1" />
+            <small>可填写到 <code>/v1</code> 或完整的 <code>/chat/completions</code> 地址。</small>
+          </label>
+          <label>
+            API Key
+            <input id="apiKey" type="password" autocomplete="off" placeholder="sk-..." />
+          </label>
+          <label>
+            模型
+            <input id="model" type="text" placeholder="gpt-4o-mini" />
+          </label>
+        </section>
+        <label>
+          目标语言代码
+          <input id="targetLanguage" type="text" required value="zh-CN" />
+        </label>
+        <section id="sttSettings" class="stt-settings">
+          <h2>音频转文字（Groq Whisper）</h2>
+          <label>
+            Groq API Key
+            <input id="sttApiKey" type="password" autocomplete="off" placeholder="gsk_..." />
+            <small>选择“音频转文字翻译”后，在 X Space 页面点击扩展图标开始识别。</small>
+          </label>
+          <label>
+            Whisper 模型
+            <input id="sttModel" type="text" value="whisper-large-v3-turbo" />
+          </label>
+          <label>
+            音频分片时长（秒）
+            <input id="audioChunkSeconds" type="number" min="2" max="15" value="5" />
+          </label>
+          <button id="testStt" type="button" class="secondary">测试 Groq Key</button>
+        </section>
+        <div class="actions">
+          <button type="submit">保存设置</button>
+          <button id="test" type="button" class="secondary">测试连接</button>
+        </div>
+        <output id="status" aria-live="polite"></output>
+      </form>
+      <aside>
+        字幕会发送到所选在线翻译服务。选择 OpenAI 时，API Key 保存在 Chrome
+        本地扩展存储中，但并非操作系统钥匙串加密。
+      </aside>
+    </main>
+    <script src="./options.js"></script>
+  </body>
+</html>
