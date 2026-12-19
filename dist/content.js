@@ -72,10 +72,14 @@
     status;
     toggle;
     panel;
+    dockFab;
     active = true;
     sourceFontSize = 12;
     translationFontSize = 14;
     savedGeometry = null;
+    dockRestoreGeometry = null;
+    docked = false;
+    fabMoved = false;
     dismissed = false;
     constructor(handlers) {
       this.host.id = "x-spaces-translator-root";
@@ -109,9 +113,15 @@
         .translation { font-size:var(--translation-size); white-space:pre-wrap;
           overflow-wrap:anywhere; word-break:break-word } .error { color:#f4212e }
         footer { color:#8b98a5; padding:6px 12px; font-size:11px; border-top:1px solid #38444d }
-        .minimized { width:min(420px, calc(100vw - 16px)) !important; height:auto !important;
-          min-height:0; resize:none }
-        .minimized .list, .minimized footer, .minimized .font-controls { display:none }
+        .panel[hidden] { display:none !important }
+        .dock-fab { position:fixed; z-index:2147483647; width:52px; height:52px; padding:0;
+          right:16px; border-radius:50%; background:#1d9bf0; color:#fff; font:600 18px/1
+          -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; box-shadow:0 8px 24px #0008;
+          display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none }
+        .dock-fab[hidden] { display:none !important }
+        .dock-fab:hover { background:#1a8cd8 }
+        .dock-fab.unread::after { content:""; position:absolute; top:4px; right:4px; width:10px;
+          height:10px; border-radius:50%; background:#f4212e; border:2px solid #0f1419 }
         @media (max-width:520px) {
           .panel { width:calc(100vw - 16px); left:8px; top:8px; transform:none }
           header { flex-wrap:wrap }
@@ -121,7 +131,7 @@
         <header><strong>X Spaces 中文翻译</strong>
           <button data-action="toggle">暂停</button>
           <button data-action="clear">清空</button>
-          <button class="window-button" data-action="minimize" title="最小化">—</button>
+          <button class="window-button" data-action="minimize" title="收起到右侧">—</button>
           <button class="window-button" data-action="maximize" title="最大化">□</button>
           <button class="window-button" data-action="close" title="关闭">×</button>
         </header>
@@ -135,8 +145,10 @@
         </div>
         <div class="list"><div class="empty">等待 X Spaces 字幕…</div></div>
         <footer>正在监听字幕数据流</footer>
-      </section>`;
+      </section>
+      <button class="dock-fab" type="button" hidden title="展开翻译窗" aria-label="展开翻译窗">译</button>`;
       this.panel = this.shadow.querySelector(".panel");
+      this.dockFab = this.shadow.querySelector(".dock-fab");
       this.list = this.shadow.querySelector(".list");
       this.status = this.shadow.querySelector("footer");
       this.toggle = this.shadow.querySelector('[data-action="toggle"]');
@@ -155,9 +167,15 @@
         this.clear();
         handlers.onClear();
       });
-      this.shadow.querySelector('[data-action="minimize"]')?.addEventListener("click", (event) => {
-        this.panel.classList.toggle("minimized");
-        event.currentTarget.textContent = this.panel.classList.contains("minimized") ? "▢" : "—";
+      this.shadow.querySelector('[data-action="minimize"]')?.addEventListener("click", () => {
+        this.dockToRight();
+      });
+      this.dockFab.addEventListener("click", () => {
+        if (this.fabMoved) {
+          this.fabMoved = false;
+          return;
+        }
+        this.undock();
       });
       this.shadow.querySelector('[data-action="maximize"]')?.addEventListener("click", () => {
         this.toggleMaximize();
@@ -174,6 +192,7 @@
         button.addEventListener("click", () => this.adjustFont(button.dataset.font ?? ""));
       });
       this.setupDragging();
+      this.setupFabDragging();
       window.addEventListener("resize", () => this.keepInViewport());
     }
     adjustFont(action) {
@@ -247,7 +266,6 @@
         maxHeight: "calc(100vh - 16px)",
         transform: "none"
       };
-      this.panel.classList.remove("minimized");
       Object.assign(this.panel.style, {
         left: "8px",
         top: "8px",
@@ -262,8 +280,95 @@
       button.textContent = "❐";
       button.title = "还原";
     }
+    snapshotGeometry(element) {
+      const rect = element.getBoundingClientRect();
+      return {
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        right: "",
+        bottom: "",
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        maxWidth: "calc(100vw - 16px)",
+        maxHeight: "calc(100vh - 16px)",
+        transform: "none"
+      };
+    }
+    dockToRight() {
+      if (this.docked) return;
+      this.dockRestoreGeometry = this.snapshotGeometry(this.panel);
+      const fabSize = 52;
+      const preferredTop = this.panel.getBoundingClientRect().top;
+      const top = Math.max(8, Math.min(preferredTop, window.innerHeight - fabSize - 8));
+      this.docked = true;
+      this.panel.hidden = true;
+      this.dockFab.hidden = false;
+      this.dockFab.classList.remove("unread");
+      Object.assign(this.dockFab.style, {
+        top: `${top}px`,
+        right: "16px",
+        left: "",
+        bottom: ""
+      });
+    }
+    undock() {
+      if (!this.docked) return;
+      this.docked = false;
+      this.fabMoved = false;
+      this.dockFab.hidden = true;
+      this.dockFab.classList.remove("unread");
+      this.panel.hidden = false;
+      if (this.dockRestoreGeometry) {
+        Object.assign(this.panel.style, this.dockRestoreGeometry);
+        this.dockRestoreGeometry = null;
+      }
+      this.keepInViewport();
+    }
+    setupFabDragging() {
+      this.dockFab.addEventListener("pointerdown", (event) => {
+        const rect = this.dockFab.getBoundingClientRect();
+        const offsetY = event.clientY - rect.top;
+        const startY = event.clientY;
+        this.fabMoved = false;
+        this.dockFab.setPointerCapture(event.pointerId);
+        const move = (moveEvent) => {
+          if (Math.abs(moveEvent.clientY - startY) > 4) this.fabMoved = true;
+          if (!this.fabMoved) return;
+          const top = Math.min(
+            window.innerHeight - this.dockFab.offsetHeight - 8,
+            Math.max(8, moveEvent.clientY - offsetY)
+          );
+          Object.assign(this.dockFab.style, {
+            top: `${top}px`,
+            right: "16px",
+            left: "",
+            bottom: ""
+          });
+        };
+        const end = () => {
+          this.dockFab.removeEventListener("pointermove", move);
+          this.dockFab.removeEventListener("pointerup", end);
+          this.dockFab.removeEventListener("pointercancel", end);
+        };
+        this.dockFab.addEventListener("pointermove", move);
+        this.dockFab.addEventListener("pointerup", end);
+        this.dockFab.addEventListener("pointercancel", end);
+      });
+    }
     keepInViewport() {
-      if (this.savedGeometry || this.host.style.display === "none") return;
+      if (this.host.style.display === "none") return;
+      if (this.docked) {
+        const rect2 = this.dockFab.getBoundingClientRect();
+        const top = Math.max(8, Math.min(rect2.top, window.innerHeight - rect2.height - 8));
+        Object.assign(this.dockFab.style, {
+          top: `${top}px`,
+          right: "16px",
+          left: "",
+          bottom: ""
+        });
+        return;
+      }
+      if (this.savedGeometry) return;
       const rect = this.panel.getBoundingClientRect();
       if (rect.right <= window.innerWidth && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.top >= 0) return;
       Object.assign(this.panel.style, {
@@ -297,6 +402,7 @@
     reopen() {
       this.dismissed = false;
       this.host.style.display = "";
+      if (this.docked) this.undock();
     }
     addPending(id, source, speaker, clock) {
       this.list.querySelector(".empty")?.remove();
@@ -314,6 +420,7 @@
       this.list.append(row);
       while (this.list.children.length > 30) this.list.firstElementChild?.remove();
       this.list.scrollTop = this.list.scrollHeight;
+      if (this.docked) this.dockFab.classList.add("unread");
     }
     resolve(id, text, error = false) {
       const row = this.list.querySelector(`[data-id="${CSS.escape(id)}"]`);

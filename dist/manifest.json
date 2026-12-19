@@ -17,8 +17,7 @@
     "https://translate.googleapis.com/*",
     "https://api.groq.com/*",
     "https://*.pscp.tv/*",
-    "wss://*.pscp.tv/*",
-    "http://127.0.0.1:17373/*"
+    "wss://*.pscp.tv/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -63,6 +62,5 @@
   "options_page": "options/index.html",
   "action": {
     "default_title": "点击开始 X Spaces 音频翻译"
-  },
-  "version_name": "0.2.4-dev"
+  }
 }
